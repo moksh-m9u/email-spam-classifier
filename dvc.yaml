@@ -18,11 +18,11 @@ stages:
     cmd: python3 src/feature_engineering.py
     deps:
     - src/feature_engineering.py
-    - data/interim 
+    - data/interim
     params:
     - feature_engineering.max_features
     outs:
-    - data/processed 
+    - data/processed
   model_building:
     cmd: python3 src/model_building.py
     deps:
@@ -40,3 +40,10 @@ stages:
     - models/model.pkl
     metrics:
     - reports/metrics.json
+params:
+- dvclive/params.yaml
+metrics:
+- dvclive/metrics.json
+plots:
+- dvclive/plots/metrics:
+    x: step

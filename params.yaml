@@ -1,7 +1,7 @@
 data_ingestion:
-  test_size: 0.2
+  test_size: 0.25
 feature_engineering:
-  max_features: 400
+  max_features: 200
 model_building:
   n_estimators: 900
   random_state: 2
