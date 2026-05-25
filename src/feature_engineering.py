@@ -2,7 +2,7 @@ import logging
 import os
 import yaml
 import pandas as pd 
-import yaml
+import pickle
 from sklearn.feature_extraction.text import TfidfVectorizer
 
 log_dir='logs'
@@ -77,7 +77,7 @@ def apply_tfidf(train_data: pd.DataFrame, test_data: pd.DataFrame, max_features:
         test_df['label'] = y_test
 
         logger.debug('tfidf applied and data transformed')
-        return train_df, test_df
+        return train_df, test_df, vectorizer
     except Exception as e:
         logger.error('Error during Bag of Words transformation: %s', e)
         raise
@@ -102,10 +102,18 @@ def main():
         train_data = load_data('./data/interim/train_processed.csv')
         test_data = load_data('./data/interim/test_processed.csv')
 
-        train_df, test_df = apply_tfidf(train_data, test_data, max_features)
+        train_df, test_df, vectorizer = apply_tfidf(train_data, test_data, max_features)
 
         save_data(train_df, os.path.join("./data", "processed", "train_tfidf.csv"))
         save_data(test_df, os.path.join("./data", "processed", "test_tfidf.csv"))
+
+        # Save vectorizer to models/vectorizer.pkl
+        vectorizer_path = 'models/vectorizer.pkl'
+        os.makedirs(os.path.dirname(vectorizer_path), exist_ok=True)
+        with open(vectorizer_path, 'wb') as f:
+            pickle.dump(vectorizer, f)
+        logger.debug('Vectorizer saved to %s', vectorizer_path)
+
     except Exception as e:
         logger.error('Failed to complete the feature engineering process: %s', e)
         print(f"Error: {e}")

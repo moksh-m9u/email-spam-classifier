@@ -44,8 +44,8 @@ stages:
       nfiles: 2
     - path: src/feature_engineering.py
       hash: md5
-      md5: ab6dc82fe06ce71813f59b39414ac5ac
-      size: 3713
+      md5: d1af9ad543971ebb225b26ee6ae0926b
+      size: 4061
     params:
       params.yaml:
         feature_engineering.max_features: 200
@@ -55,6 +55,10 @@ stages:
       md5: aed58fbb0695e623f0a84341a02b26b5.dir
       size: 4521765
       nfiles: 2
+    - path: models/vectorizer.pkl
+      hash: md5
+      md5: 2af112c66d445c722e7f5b446c5329aa
+      size: 7613
   model_building:
     cmd: python3 src/model_building.py
     deps:

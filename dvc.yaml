@@ -23,6 +23,7 @@ stages:
     - feature_engineering.max_features
     outs:
     - data/processed
+    - models/vectorizer.pkl
   model_building:
     cmd: python3 src/model_building.py
     deps:
