@@ -3,5 +3,5 @@ data_ingestion:
 feature_engineering:
   max_features: 200
 model_building:
-  n_estimators: 900
+  n_estimators: 950
   random_state: 42
