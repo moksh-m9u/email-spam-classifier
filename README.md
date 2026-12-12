@@ -1,155 +1,148 @@
-# Spam Classifier — Reproducible ML Pipeline with DVC
+# SMS Spam Classifier: Reproducible ML Pipeline with DVC
 
-[![Python Version](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)](https://www.python.org/)
-[![DVC](https://img.shields.io/badge/DVC-Data_Version_Control-9CF?logo=dataversioncontrol&logoColor=white)](https://dvc.org/)
-[![Scikit-Learn](https://img.shields.io/badge/scikit--learn-F7931E?logo=scikit-learn&logoColor=white)](https://scikit-learn.org/)
-[![AWS S3](https://img.shields.io/badge/AWS_S3-Remote_Storage-FF9900?logo=amazons3&logoColor=white)](https://aws.amazon.com/s3/)
+A spam/ham text classifier built as a **reproducible, versioned ML pipeline**. Data, features and the trained model are tracked with DVC and stored in an S3 remote, every stage is driven by `params.yaml`, and the final model is served through a FastAPI service.
 
-An end-to-end, fully version-controlled, and reproducible machine learning pipeline designed to classify SMS messages as **spam** or **ham** (legitimate). This project integrates **DVC (Data Version Control)** for data versioning, pipeline orchestration, and S3-based remote storage, along with **DVCLive** for experiment tracking and metric visualization.
+The model is trained on the public SMS spam dataset, so it classifies short text messages. It has not been evaluated on long-form email.
 
----
+![Python](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)
+![DVC](https://img.shields.io/badge/DVC-pipeline-9CF?logo=dataversioncontrol&logoColor=white)
+![scikit-learn](https://img.shields.io/badge/scikit--learn-F7931E?logo=scikit-learn&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
+![AWS S3](https://img.shields.io/badge/DVC_remote-AWS_S3-FF9900?logo=amazons3&logoColor=white)
 
-## Pipeline Architecture (DAG)
+## Results
 
-The pipeline has five stages. DVC tracks dependencies between them so only stages affected by a change are re-executed.
-
-```
-params.yaml
-    |
-    v
-Data Ingestion --> Data Preprocessing --> Feature Engineering --> Model Building --> Model Evaluation
- (data/raw)          (data/interim)         (data/processed)     (models/model.pkl)  (reports/metrics.json)
-```
-
-### Pipeline Stages
-1. **Data Ingestion** (`src/data_ingestion.py`): Fetches the raw spam dataset from a remote URL, performs a stratified train/test split, and outputs raw CSV files to `data/raw/`.
-2. **Data Preprocessing** (`src/data_preprocessing.py`): Cleans the text (lowercasing, tokenization, removing non-alphanumeric tokens, stripping stopwords & punctuation, and applying Snowball Stemming) and encodes labels. Outputs clean text to `data/interim/`.
-3. **Feature Engineering** (`src/feature_engineering.py`): Applies TF-IDF vectorization based on configured max features. Outputs numeric vectors to `data/processed/`.
-4. **Model Building** (`src/model_building.py`): Trains a Random Forest Classifier using configuration parameters (estimators, random state). Saves the serialized model to `models/model.pkl`.
-5. **Model Evaluation** (`src/model_evaluation.py`): Evaluates model performance on the test split, saves evaluation metrics to `reports/metrics.json`, and records experiments via `dvclive`.
-
----
-
-## Machine Learning & NLP Stack
-
-This pipeline utilizes classical Natural Language Processing (NLP) techniques and ensemble machine learning algorithms:
-
-### 1. Natural Language Processing (NLP) via `NLTK`
-Text cleaning and normalization are handled in the preprocessing stage using the **Natural Language Toolkit (NLTK)**:
-*   **Tokenization**: Input messages are converted to lowercase and broken down into individual word tokens using `nltk.word_tokenize`.
-*   **Stopwords & Punctuation Filtering**: Common English words (e.g., "is", "the", "and") are removed using `nltk.corpus.stopwords` along with standard punctuation characters (`string.punctuation`) to reduce feature noise.
-*   **Stemming**: Words are reduced to their root forms (e.g., "running", "runs", "ran" $\rightarrow$ "run") using the `nltk.stem.SnowballStemmer` to normalize language variations.
-
-### 2. Feature Extraction (TF-IDF)
-*   **TF-IDF Vectorization**: Cleaned text documents are converted to a numerical representation using Scikit-Learn's `TfidfVectorizer` (Term Frequency-Inverse Document Frequency). This down-weights commonly occurring words across all documents and highlights terms that are highly informative for distinguishing between ham and spam. The maximum vocabulary size is controlled dynamically via `params.yaml` (`max_features`).
-
-### 3. Classification via Random Forest
-*   **Random Forest Classifier**: We train a Scikit-Learn `RandomForestClassifier` ensemble model. It fits multiple decision tree classifiers on various sub-samples of the dataset and uses averaging to improve predictive accuracy and control over-fitting.
-*   **Hyperparameter Tuning**: Key hyperparameters like the number of trees (`n_estimators`) and seeding (`random_state`) are externalized in `params.yaml` for reproducible configuration and experiment tracking.
-
----
-
-## Project Structure
-
-```
-├── .dvc/                  # DVC configuration files
-├── data/
-│   ├── raw/               # Staged raw train/test data (DVC-tracked)
-│   ├── interim/           # Preprocessed clean text data (DVC-tracked)
-│   └── processed/         # TF-IDF vectorized numeric data (DVC-tracked)
-├── dvclive/               # DVCLive tracked metrics, parameters, and plots
-├── logs/                  # Execution log files for each pipeline stage
-├── models/                # Serialized model artifact (DVC-tracked)
-├── reports/               # Evaluation metric outputs
-├── src/                   # Python source code for pipeline stages
-│   ├── data_ingestion.py
-│   ├── data_preprocessing.py
-│   ├── feature_engineering.py
-│   ├── model_building.py
-│   └── model_evaluation.py
-├── dvc.yaml               # Pipeline definition (stages, deps, outs, params)
-├── dvc.lock               # Current locked state of the pipeline
-├── params.yaml            # Externalized hyperparameters configuration
-└── README.md              # Project documentation
-```
-
----
-
-## Getting Started
-
-### 1. Prerequisites & Setup
-Clone this repository and create a Python virtual environment:
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-```
-
-### 2. Configure AWS S3 Remote Storage
-The data and model artifacts are tracked by DVC and stored in a secure AWS S3 bucket. Ensure your AWS CLI is configured:
-```bash
-aws configure
-# Provide your AWS Access Key, Secret Key, and Region (ap-southeast-2)
-```
-
-Configure your DVC remote storage (if not already initialized):
-```bash
-dvc remote add -d dvcstore s3://your-bucket-name
-```
-
----
-
-## Managing the ML Lifecycle
-
-### Running the Pipeline
-To reproduce the pipeline, execute:
-```bash
-dvc repro
-```
-DVC will analyze the pipeline defined in `dvc.yaml`, check the cached hashes in `dvc.lock`, and only run stages whose dependencies or parameters have changed.
-
-### Parameter Customization
-All pipeline hyperparameters are centralized in `params.yaml`. Modifying these parameters automatically invalidates the corresponding stages, causing DVC to rerun them on the next execution.
-
-```yaml
-data_ingestion:
-  test_size: 0.25
-feature_engineering:
-  max_features: 200
-model_building:
-  n_estimators: 900
-  random_state: 2
-```
-
-### Experiment Tracking with DVCLive
-To run hyperparameter tuning experiments and track them systematically:
-```bash
-dvc exp run
-```
-You can compare different runs and evaluate their metrics using:
-```bash
-dvc exp show
-```
-
-### Push/Pull Artifacts to Remote S3 Storage
-To upload your current cached data and models to AWS S3:
-```bash
-dvc push
-```
-To pull the versioned artifacts from S3 on a fresh environment:
-```bash
-dvc pull
-```
-
----
-
-## Current Model Performance
-
-The evaluation results of the Random Forest model on the test dataset are stored in `reports/metrics.json` and logged to `dvclive/metrics.json`:
+Evaluated on a held-out 20% test split (`random_state=42`), decision threshold 0.5. Source of truth: [`dvclive/metrics.json`](dvclive/metrics.json).
 
 | Metric | Score |
 | :--- | :--- |
-| **Accuracy** | `96.80%` |
-| **Precision** | `96.00%` |
-| **Recall** | `79.56%` |
-| **AUC** | `0.9654` |
+| Accuracy | 97.25% |
+| Precision | 98.35% |
+| Recall | 80.95% |
+| ROC AUC | 0.970 |
+
+**How to read this:** when the model says spam it is almost always right (98% precision), but it misses roughly one spam message in five (81% recall). That is the trade-off of the default 0.5 threshold. Lowering the threshold would catch more spam at the cost of more false alarms. The API reports the threshold it used with every response so this stays visible.
+
+## Pipeline
+
+Five DVC stages. DVC hashes each stage's dependencies, parameters and outputs, so only stages affected by a change re-run.
+
+```
+params.yaml
+   │
+   ▼
+data_ingestion → data_preprocessing → feature_engineering → model_building → model_evaluation
+ (data/raw)       (data/interim)        (data/processed,      (models/model.pkl)  (reports/metrics.json,
+                                         models/vectorizer.pkl)                    dvclive/)
+```
+
+| Stage | What it does |
+| :--- | :--- |
+| `data_ingestion` | Downloads the raw dataset and splits it into train and test (`test_size` from params, `random_state=42`). |
+| `data_preprocessing` | Lowercases, tokenizes (NLTK), drops stopwords and punctuation, applies Snowball stemming, encodes labels. |
+| `feature_engineering` | Fits a TF-IDF vectorizer on the training text only (`max_features` from params) and saves it for serving. |
+| `model_building` | Trains a `RandomForestClassifier` (`n_estimators`, `random_state` from params). |
+| `model_evaluation` | Scores the test split, writes `reports/metrics.json` and logs metrics and params with DVCLive. |
+
+Current parameters (`params.yaml`):
+
+```yaml
+data_ingestion:
+  test_size: 0.2
+feature_engineering:
+  max_features: 200
+model_building:
+  n_estimators: 950
+  random_state: 42
+```
+
+## What DVC does here
+
+- **Data and model versioning.** `data/`, `models/` and `reports/` are not in git. DVC stores their hashes in `dvc.lock` and the files in the S3 remote, so any git commit maps to an exact data and model version.
+- **Reproducibility.** `dvc repro` rebuilds the whole pipeline from `dvc.yaml` and `params.yaml`.
+- **Experiment tracking.** DVCLive records metrics and params per run, so changing a parameter and comparing runs is one command each.
+
+## API
+
+The trained model and vectorizer are served with FastAPI (`api/main.py`). Both are loaded once at startup.
+
+| Endpoint | Method | Description |
+| :--- | :--- | :--- |
+| `/` | GET | Welcome message |
+| `/health` | GET | Status and model version |
+| `/predict` | POST | Classify one message |
+| `/predict/batch` | POST | Classify a list of messages |
+| `/docs` | GET | Interactive Swagger UI |
+
+Single prediction:
+
+```bash
+curl -X POST http://localhost:8000/predict \
+  -H "Content-Type: application/json" \
+  -d '{"text": "URGENT! You have won a free prize. Click here to claim."}'
+```
+
+```json
+{
+  "prediction": 1,
+  "label": "spam",
+  "confidence": 0.93,
+  "threshold_used": 0.5
+}
+```
+
+`confidence` is the probability of the predicted class. The value above is illustrative. Batch requests take a JSON list of `{"text": ...}` objects and return a `results` list in the same order.
+
+## Run it
+
+Requires Python 3.11 and access to the S3 remote (`s3://dvc-s3-project-bymoksh`). If you don't have access, run `dvc repro` instead of `dvc pull` to rebuild the model locally from the public dataset.
+
+```bash
+git clone https://github.com/moksh-m9u/email-spam-classifier.git
+cd email-spam-classifier
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+python -c "import nltk; nltk.download('punkt'); nltk.download('punkt_tab'); nltk.download('stopwords')"
+
+# Option A: fetch the trained model from the S3 remote (needs AWS credentials)
+dvc pull
+
+# Option B: rebuild everything from scratch
+dvc repro
+
+# Start the API
+uvicorn api.main:app --reload
+```
+
+Then open http://localhost:8000/docs.
+
+Experiments: edit `params.yaml`, then run `dvc exp run` and `dvc exp show` to compare.
+
+## Project structure
+
+```
+├── api/
+│   ├── main.py              # FastAPI app: /predict, /predict/batch, /health
+│   └── schema/user_input.py # Request schema
+├── src/                     # One script per pipeline stage
+├── dvc.yaml                 # Pipeline definition
+├── dvc.lock                 # Locked hashes of the last run
+├── params.yaml              # Hyperparameters
+├── dvclive/                 # Tracked metrics, params and plots
+├── experiments/             # Exploration notebooks
+├── render.yaml              # Render deployment config
+└── requirements.txt
+```
+
+## Limitations
+
+- **Short messages only.** Trained on SMS text. Email, with headers, HTML and long bodies, is out of distribution.
+- **Recall is about 81%** at the default threshold. Spam that uses wording unlike the training data can slip through.
+- **One fixed threshold.** The 0.5 cutoff is not tuned to a target recall or precision.
+- **Small TF-IDF vocabulary.** `max_features=200` keeps the model small but limits what it can learn.
+- **No drift monitoring or retraining trigger.** Retraining is a manual `dvc repro`.
+- **Single split, no cross-validation.** Reported metrics come from one 20% test split.
+
+## Data and attribution
+
+The dataset is the public SMS spam collection, downloaded by `data_ingestion.py` from a public GitHub copy. The pipeline layout follows a common DVC tutorial structure. The S3 remote, the FastAPI service with batch endpoint, and the deployment configuration are this project's additions.
